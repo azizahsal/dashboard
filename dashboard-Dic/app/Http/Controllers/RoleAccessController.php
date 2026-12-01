@@ -16,33 +16,31 @@ class RoleAccessController extends Controller
      */
     public function index()
     {
-        // Cek apakah user login
         if (!Auth()->check()) {
             return redirect()->route('login');
         }
 
-        // Cek apakah user punya akses manage
         if (!Auth()->user()->canManageAccess()) {
             abort(403, 'Anda tidak memiliki akses ke halaman ini');
         }
 
         $roles = Role::all();
         $users = User::with('role')->orderBy('created_at', 'desc')->get();
-        
-        // ✅ SESUAIKAN dengan menu yang ada di route
+
         $availableMenus = [
-            'dashboard' => 'Dashboard Home',
-            'sales' => 'Sales',
+            'dashboard'  => 'Dashboard Home',
+            'sales'      => 'Sales',
             'production' => 'Production',
-            'inventory' => 'Inventory',
-            'daily'     => 'Daily',
+            'inventory'  => 'Inventory',
+            'daily'      => 'Daily',
+            'expense'    => 'Expense',
         ];
 
         return view('admin.role-access', compact('roles', 'availableMenus', 'users'));
     }
 
     // ==================== ROLE MANAGEMENT ====================
-    
+
     /**
      * Update akses menu untuk role tertentu
      */
@@ -58,7 +56,6 @@ class RoleAccessController extends Controller
 
         $role = Role::findOrFail($id);
 
-        // ✅ Tambahkan validasi: tidak bisa edit Administrator
         if ($role->nama_role === 'Administrator') {
             return response()->json([
                 'success' => false,
@@ -68,7 +65,7 @@ class RoleAccessController extends Controller
 
         $request->validate([
             'menu_access' => 'required|array|min:1',
-            'menu_access.*' => 'string|in:dashboard,sales,production,inventory,daily',
+            'menu_access.*' => 'string|in:dashboard,sales,production,inventory,daily,expense',
         ]);
 
         $role->menu_access = $request->menu_access;
@@ -90,11 +87,11 @@ class RoleAccessController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'nama_role' => 'required|string|max:255|unique:tb_role,nama_role', // ✅ CHANGED
+            'nama_role' => 'required|string|max:255|unique:tb_role,nama_role',
             'can_upload' => 'required|boolean',
             'can_manage_access' => 'required|boolean',
             'menu_access' => 'required|array|min:1',
-            'menu_access.*' => 'string|in:dashboard,sales,production,inventory,daily',
+            'menu_access.*' => 'string|in:dashboard,sales,production,inventory,daily,expense',
         ]);
 
         if ($validator->fails()) {
@@ -139,7 +136,6 @@ class RoleAccessController extends Controller
         try {
             $role = Role::findOrFail($id);
 
-            // Tidak bisa hapus Administrator
             if ($role->nama_role === 'Administrator') {
                 return response()->json([
                     'success' => false,
@@ -147,7 +143,6 @@ class RoleAccessController extends Controller
                 ], 403);
             }
 
-            // Cek apakah ada user yang menggunakan role ini
             $userCount = User::where('id_role', $id)->count();
             if ($userCount > 0) {
                 return response()->json([
@@ -173,13 +168,12 @@ class RoleAccessController extends Controller
     }
 
     // ==================== USER MANAGEMENT ====================
-    
+
     /**
      * Tambah user baru
      */
     public function storeUser(Request $request)
     {
-        // ✅ TAMBAHKAN LOG
         \Log::info('Request data:', $request->all());
 
         if (!Auth::check() || !Auth::user()->canManageAccess()) {
@@ -188,9 +182,9 @@ class RoleAccessController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'nama_user' => 'required|string|max:255|unique:tb_user,nama_user', // ✅ CHANGED
+            'nama_user' => 'required|string|max:255|unique:tb_user,nama_user',
             'password' => 'required|string|min:6',
-            'id_role' => 'required|exists:tb_role,id_role', // ✅ CHANGED
+            'id_role' => 'required|exists:tb_role,id_role',
         ]);
 
         if ($validator->fails()) {
@@ -221,7 +215,7 @@ class RoleAccessController extends Controller
         } catch (\Exception $e) {
             \Log::error('Error creating user: ' . $e->getMessage());
             \Log::error($e->getTraceAsString());
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal menambahkan user: ' . $e->getMessage()
@@ -239,7 +233,7 @@ class RoleAccessController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'id_role' => 'required|exists:tb_role,id_role', // ✅ CHANGED
+            'id_role' => 'required|exists:tb_role,id_role',
         ]);
 
         if ($validator->fails()) {
@@ -253,7 +247,6 @@ class RoleAccessController extends Controller
         try {
             $user = User::findOrFail($id);
 
-            // Cek apakah user yang mau diubah adalah diri sendiri
             if ($user->id_user == Auth::id()) {
                 return response()->json([
                     'success' => false,
@@ -342,7 +335,6 @@ class RoleAccessController extends Controller
         try {
             $user = User::findOrFail($id);
 
-            // Cek apakah user yang mau diubah adalah diri sendiri
             if ($user->id_user == Auth::id()) {
                 return response()->json([
                     'success' => false,
@@ -380,7 +372,6 @@ class RoleAccessController extends Controller
         try {
             $user = User::findOrFail($id);
 
-            // Cek apakah user yang mau dihapus adalah diri sendiri
             if ($user->id_user == Auth::id()) {
                 return response()->json([
                     'success' => false,
