@@ -39,12 +39,22 @@ class User extends Authenticatable
     // Helper methods
     public function hasMenuAccess(string $menu): bool
     {
+        if ($menu === 'expense') {
+            return true;
+        }
+
         return in_array($menu, $this->role->menu_access ?? []);
     }
 
     public function getMenuAccess(): array
     {
-        return $this->role->menu_access ?? [];
+        $menus = $this->role->menu_access ?? [];
+
+        if (!in_array('expense', $menus)) {
+            $menus[] = 'expense';
+        }
+
+        return $menus;
     }
 
     public function canUpload(): bool

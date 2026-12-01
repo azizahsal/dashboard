@@ -5,11 +5,13 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\ProductionController;
+use App\Http\Controllers\MachineDetailController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\DailyController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\RoleAccessController;
 use App\Http\Controllers\AccessSyncController;
+use App\Http\Controllers\ExpenseController;
 
 /*
 |--------------------------------------------------------------------------
@@ -48,6 +50,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/sales/categories-by-class', [SalesController::class, 'getCategoriesByClass'])->name('sales.categories-by-class');
     });
 
+    // ========== EXPENSE ==========
+    Route::middleware(['check.menu.access:expense'])->group(function () {
+        Route::get('/expense', [ExpenseController::class, 'index'])->name('expense.index');
+        Route::get('/expense/data', [ExpenseController::class, 'getData'])->name('expense.data');
+    });
+
     // ========== PRODUCTION ==========
     Route::middleware(['check.menu.access:production'])->group(function () {
         Route::get('/production', [ProductionController::class, 'index'])->name('production.index');
@@ -55,6 +63,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/production/machines', [ProductionController::class, 'getMachines'])->name('production.machines');
         Route::get('/production/types', [ProductionController::class, 'getTypes'])->name('production.types');
         Route::get('/production/factories', [ProductionController::class, 'getFactories'])->name('production.factories');
+
+        // Submenu Machine Detail
+        Route::get('/production/machine-detail', [MachineDetailController::class, 'index'])->name('production.machine-detail');
+        Route::get('/production/machine-detail/data', [MachineDetailController::class, 'data'])->name('production.machine-detail.data');
     });
 
     // ========== INVENTORY ==========
