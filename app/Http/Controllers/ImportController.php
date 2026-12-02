@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Helpers\ExcelImportHelper;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class ImportController extends Controller
 {
@@ -25,7 +26,7 @@ class ImportController extends Controller
 
         $request->validate([
             'file' => 'required|mimes:xlsx,xls',
-            'table' => 'required|string'
+            'table' => 'required|string',
         ]);
 
         $file = $request->file('file');
@@ -33,7 +34,6 @@ class ImportController extends Controller
         $table = $request->input('table');
 
         try {
-            // Mapping tabel yang valid
             $validTables = [
                 'tb_budget',
                 'tb_sales',
@@ -42,24 +42,25 @@ class ImportController extends Controller
                 'tb_inventory',
                 'tb_daily',
                 'tb_monthlystock',
+                'tb_expanse',
+                'tb_expense_budget',
             ];
 
-            // Validasi table
-            if (!in_array($table, $validTables)) {
+            if (!in_array($table, $validTables, true)) {
                 return back()->with('error', 'Tabel tidak valid!');
             }
 
-            // Import dengan sheet name (optional)
             $sheetName = $this->getSheetName($table);
-            
-            // ✅ Terima hasil dari helper
+
             $result = ExcelImportHelper::importExcelUnique($path, $table, $sheetName);
 
-            // ✅ Kirim ke session untuk ditampilkan di console browser
+            if (in_array($table, ['tb_expanse', 'tb_expense_budget'], true)) {
+                Cache::forget('expense:available_years');
+            }
+
             return back()
                 ->with('success', "Data berhasil diimport ke {$table}!")
                 ->with('import_result', $result);
-
         } catch (\Exception $e) {
             return back()->with('error', 'Import gagal: ' . $e->getMessage());
         }
@@ -74,22 +75,23 @@ class ImportController extends Controller
         ini_set('memory_limit', '20480M');
 
         $request->validate([
-            'file' => 'required|mimes:xlsx,xls'
+            'file' => 'required|mimes:xlsx,xls',
         ]);
 
         $file = $request->file('file');
         $path = $file->getRealPath();
 
         try {
-            // Mapping sheet name => table name
             $sheets = [
-                'Budget'      => 'tb_budget',
-                'Sales'       => 'tb_sales',
-                'Remain'      => 'tb_remain',
-                'Production'  => 'tb_production',
-                'Inventory'   => 'tb_inventory',
-                'Daily'       => 'tb_daily',
-                'MonthlyStock' => 'tb_monthlystock',
+                'Budget'        => 'tb_budget',
+                'Sales'         => 'tb_sales',
+                'Remain'        => 'tb_remain',
+                'Production'    => 'tb_production',
+                'Inventory'     => 'tb_inventory',
+                'Daily'         => 'tb_daily',
+                'MonthlyStock'  => 'tb_monthlystock',
+                'Expanse'       => 'tb_expanse',
+                'ExpenseBudget' => 'tb_expense_budget',
             ];
 
             $allResults = [];
@@ -106,12 +108,14 @@ class ImportController extends Controller
                 }
             }
 
+            Cache::forget('expense:available_years');
+
             if ($successCount > 0 && empty($errors)) {
                 return back()
                     ->with('success', "Semua sheet berhasil diimport ({$successCount} tabel)!")
                     ->with('import_result', [
                         'success' => true,
-                        'all_results' => $allResults
+                        'all_results' => $allResults,
                     ]);
             } elseif ($successCount > 0 && !empty($errors)) {
                 return back()
@@ -119,12 +123,11 @@ class ImportController extends Controller
                     ->with('import_result', [
                         'success' => true,
                         'all_results' => $allResults,
-                        'errors' => $errors
+                        'errors' => $errors,
                     ]);
             } else {
                 return back()->with('error', 'Semua import gagal: ' . implode(', ', $errors));
             }
-
         } catch (\Exception $e) {
             return back()->with('error', 'Import gagal: ' . $e->getMessage());
         }
@@ -136,13 +139,15 @@ class ImportController extends Controller
     private function getSheetName($table)
     {
         $mapping = [
-            'tb_budget'     => 'Budget',
-            'tb_sales'      => 'Sales',
-            'tb_remain'     => 'Remain',
-            'tb_production' => 'Production',
-            'tb_inventory'  => 'Inventory',
-            'tb_daily'      => 'Daily',
-            'tb_monthlystock' => 'MonthlyStock',
+            'tb_budget'        => 'Budget',
+            'tb_sales'         => 'Sales',
+            'tb_remain'        => 'Remain',
+            'tb_production'    => 'Production',
+            'tb_inventory'     => 'Inventory',
+            'tb_daily'         => 'Daily',
+            'tb_monthlystock'  => 'MonthlyStock',
+            'tb_expanse'       => 'Expanse',
+            'tb_expense_budget' => 'ExpenseBudget',
         ];
 
         return $mapping[$table] ?? null;
@@ -153,7 +158,6 @@ class ImportController extends Controller
      */
     public function getProgress(Request $request)
     {
-        // Untuk progress bar real-time (jika diperlukan)
         $progress = session('import_progress', 0);
         return response()->json(['progress' => $progress]);
     }

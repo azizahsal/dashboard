@@ -61,7 +61,6 @@
                     @endforeach
                 </select>
 
-                <input type="hidden" id="factoryInput" name="factory" value="{{ $factory }}">
                 <input type="hidden" id="classInput" name="class" value="{{ $classFilter }}">
                 <input type="hidden" id="typeInput" name="type" value="{{ $typeFilter }}">
             </form>
@@ -99,12 +98,17 @@
 
     @include('layouts.sidebar')
 
+    @php
+        $excelFileFound = $excelFileFound ?? true;
+        $excelFilePath = $excelFilePath ?? 'MySQL (tb_expanse & tb_expense_budget)';
+    @endphp
+
     {{-- Main Content --}}
     <main class="lg:ml-64 pt-20 pb-8 px-6 space-y-5">
 
         @unless($excelFileFound)
             <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200">
-                File sumber Excel tidak ditemukan atau tidak dapat dibaca di <span class="font-semibold">{{ $excelFilePath }}</span>. Pastikan file tersedia dan memiliki izin baca untuk web server.
+                Data sumber expense belum tersedia di <span class="font-semibold">{{ $excelFilePath }}</span>. Pastikan proses import/sync sudah dijalankan.
             </div>
         @endunless
 
@@ -115,18 +119,11 @@
                     EXPENSE MONITORING DASHBOARD
                 </h1>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    DAC | Finance Planning &amp; Budgeting | Actual vs Budget &amp; Forecast
+                    DAC | Finance Planning &amp; Budgeting | Actual vs Budget
                 </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <select onchange="applyExtraFilter('factoryInput', this.value)"
-                        class="h-9 px-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    @foreach($factories as $fac)
-                        <option value="{{ $fac }}" {{ $factory === $fac ? 'selected' : '' }}>{{ $fac }}</option>
-                    @endforeach
-                </select>
-
                 <select onchange="applyExtraFilter('classInput', this.value)"
                         class="h-9 px-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     @foreach($classes as $cls)
@@ -148,24 +145,24 @@
                 $abs = abs($val);
                 $sign = $val < 0 ? '-' : '';
                 if ($abs >= 1_000_000_000) {
-                    return $sign . 'Rp ' . number_format($abs / 1_000_000_000, 2, ',', '.') . ' B';
+                    return $sign . 'Rp ' . number_format($abs / 1_000_000_000, 3, ',', '.') . ' B';
                 }
                 if ($abs >= 1_000_000) {
-                    return $sign . 'Rp ' . number_format($abs / 1_000_000, 1, ',', '.') . ' M';
+                    return $sign . 'Rp ' . number_format($abs / 1_000_000, 3, ',', '.') . ' M';
                 }
-                return $sign . 'Rp ' . number_format($abs, 0, ',', '.');
+                return $sign . 'Rp ' . number_format($abs, 3, ',', '.');
             };
 
             $formatTableNum = function (float $val): string {
                 $abs = abs($val);
                 $sign = $val < 0 ? '-' : '';
                 if ($abs >= 1_000_000_000) {
-                    return $sign . number_format($abs / 1_000_000_000, 2, ',', '.');
+                    return $sign . number_format($abs / 1_000_000_000, 3, ',', '.');
                 }
                 if ($abs >= 1_000_000) {
-                    return $sign . number_format($abs / 1_000_000, 2, ',', '.');
+                    return $sign . number_format($abs / 1_000_000, 3, ',', '.');
                 }
-                return $sign . number_format($abs, 2, ',', '.');
+                return $sign . number_format($abs, 3, ',', '.');
             };
         @endphp
 
@@ -188,7 +185,7 @@
                         Budget {{ $formatShortRp($ytdBudget) }}
                     </span>
                     <span class="px-2 py-0.5 rounded font-bold tabular-nums {{ $ytdDiffPct <= 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400' : 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400' }}">
-                        {{ $ytdDiffPct <= 0 ? '▼' : '▲' }} {{ abs($ytdDiffPct) }}%
+                        {{ $ytdDiffPct <= 0 ? '▼' : '▲' }} {{ number_format(abs($ytdDiffPct), 3, ',', '.') }}%
                     </span>
                 </div>
 
@@ -197,7 +194,7 @@
                         <div class="h-full bg-emerald-500 rounded-full" style="width: {{ min(100, max(0, $ytdRatioPct)) }}%"></div>
                     </div>
                     <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                        {{ number_format($ytdRatioPct, 1) }}%
+                        {{ number_format($ytdRatioPct, 3, ',', '.') }}%
                     </span>
                 </div>
             </div>
@@ -219,7 +216,7 @@
                         Budget {{ $formatShortRp($mtdBudget) }}
                     </span>
                     <span class="px-2 py-0.5 rounded font-bold tabular-nums {{ $mtdDiffPct <= 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400' : 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400' }}">
-                        {{ $mtdDiffPct <= 0 ? '▼' : '▲' }} {{ abs($mtdDiffPct) }}%
+                        {{ $mtdDiffPct <= 0 ? '▼' : '▲' }} {{ number_format(abs($mtdDiffPct), 3, ',', '.') }}%
                     </span>
                 </div>
 
@@ -228,7 +225,7 @@
                         <div class="h-full bg-emerald-500 rounded-full" style="width: {{ min(100, max(0, $mtdRatioPct)) }}%"></div>
                     </div>
                     <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                        {{ number_format($mtdRatioPct, 1) }}%
+                        {{ number_format($mtdRatioPct, 3, ',', '.') }}%
                     </span>
                 </div>
             </div>
@@ -243,15 +240,15 @@
 
                 @if($hasSalesData)
                     <div class="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                        {{ number_format($expenseSalesPct, 1) }}%
+                        {{ number_format($expenseSalesPct, 3, ',', '.') }}%
                     </div>
 
                     <div class="mt-3 flex items-center justify-between gap-2 text-xs">
                         <span class="text-slate-500 dark:text-slate-400 tabular-nums">
-                            Budget {{ number_format($budgetSalesPct, 1) }}%
+                            Budget {{ number_format($budgetSalesPct, 3, ',', '.') }}%
                         </span>
                         <span class="px-2 py-0.5 rounded font-bold tabular-nums {{ $salesDiffPts <= 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400' : 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400' }}">
-                            {{ $salesDiffPts <= 0 ? '▼' : '▲' }} {{ abs($salesDiffPts) }} ppt
+                            {{ $salesDiffPts <= 0 ? '▼' : '▲' }} {{ number_format(abs($salesDiffPts), 3, ',', '.') }} ppt
                         </span>
                     </div>
 
@@ -260,29 +257,29 @@
                             <div class="h-full bg-emerald-500 rounded-full" style="width: {{ min(100, max(0, $salesRatioPct)) }}%"></div>
                         </div>
                         <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                            {{ number_format($salesRatioPct, 1) }}%
+                            {{ number_format($salesRatioPct, 3, ',', '.') }}%
                         </span>
                     </div>
                 @else
                     <div class="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">—</div>
                     <div class="mt-3 flex items-center justify-between gap-2 text-xs">
                         <span class="text-slate-500 dark:text-slate-400">Sales data not available</span>
-                        <span class="px-2 py-0.5 rounded font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">0.0%</span>
+                        <span class="px-2 py-0.5 rounded font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">0,000%</span>
                     </div>
                     <div class="mt-2.5 flex items-center gap-3">
                         <div class="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                             <div class="h-full bg-emerald-500 rounded-full" style="width: 0%"></div>
                         </div>
-                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">0.0%</span>
+                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">0,000%</span>
                     </div>
                 @endif
             </div>
         </div>
 
-        {{-- Monthly Actual vs Budget & Forecast --}}
+        {{-- Monthly Actual vs Budget --}}
         <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100 mb-3">
-                MONTHLY ACTUAL VS BUDGET &amp; FORECAST
+                MONTHLY ACTUAL VS BUDGET
             </h2>
             <div class="h-72">
                 <canvas id="chartMonthly"></canvas>
@@ -331,7 +328,7 @@
                                         {{ $formatTableNum($row['budget']) }}
                                     </td>
                                     <td class="py-2 px-3 text-right tabular-nums font-bold text-slate-900 dark:text-white">
-                                        {{ number_format($row['pct_total'], 1, ',', '.') }}%
+                                        {{ number_format($row['pct_total'], 3, ',', '.') }}%
                                     </td>
                                 </tr>
                             @empty
@@ -380,7 +377,7 @@
                                         </div>
                                     </td>
                                     <td class="py-2 px-3 text-right tabular-nums font-bold text-slate-900 dark:text-white">
-                                        {{ $row['util_pct'] >= 999 ? 'N/A' : number_format($row['util_pct'], 1, ',', '.') . '%' }}
+                                        {{ $row['util_pct'] >= 999 ? 'N/A' : number_format($row['util_pct'], 3, ',', '.') . '%' }}
                                     </td>
                                 </tr>
                             @empty
@@ -415,7 +412,7 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ $acc['label'] }}</div>
                                     <div class="text-slate-500 dark:text-slate-400 tabular-nums">
-                                        {{ $formatShortRp($acc['amount']) }} ({{ number_format($acc['pct'], 1, ',', '.') }}%)
+                                        {{ $formatShortRp($acc['amount']) }} ({{ number_format($acc['pct'], 3, ',', '.') }}%)
                                     </div>
                                 </div>
                             </div>
@@ -450,7 +447,7 @@
                                         {{ $formatShortRp($clsItem['amount']) }}
                                     </div>
                                     <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                        ({{ number_format($clsItem['pct'], 1, ',', '.') }}%)
+                                        ({{ number_format($clsItem['pct'], 3, ',', '.') }}%)
                                     </div>
                                 </div>
                             </div>
@@ -485,7 +482,7 @@
                                         {{ $formatShortRp($tpItem['amount']) }}
                                     </div>
                                     <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                        ({{ number_format($tpItem['pct'], 1, ',', '.') }}%)
+                                        ({{ number_format($tpItem['pct'], 3, ',', '.') }}%)
                                     </div>
                                 </div>
                             </div>
@@ -520,25 +517,42 @@
             }
         }
 
+        const formatNum3 = (val) => {
+            const num = Number(val ?? 0);
+            return num.toLocaleString('id-ID', {
+                minimumFractionDigits: 3,
+                maximumFractionDigits: 3
+            });
+        };
+
         const shortMonths = @json($shortMonths);
         const monthlyActual = @json($monthlyActual);
         const monthlyBudget = @json($monthlyBudget);
-        const monthlyForecast = @json($monthlyForecast);
-
         const ytdCumActual = @json($ytdCumActual);
         const ytdCumBudget = @json($ytdCumBudget);
-        const ytdCumForecast = @json($ytdCumForecast);
-
         const byAccount = @json($byAccount);
         const byClass = @json($byClass);
         const byType = @json($byType);
 
-        const formatAxisRp = (v) => {
-            const abs = Math.abs(v);
-            const sign = v < 0 ? '-' : '';
-            if (abs >= 1_000_000_000) return sign + 'Rp ' + (abs / 1_000_000_000).toFixed(2).replace('.', ',') + ' B';
-            if (abs >= 1_000_000) return sign + 'Rp ' + (abs / 1_000_000).toFixed(0) + ' M';
-            return sign + 'Rp ' + abs.toLocaleString('id-ID');
+        const baseChartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.dataset.label}: Rp ${formatNum3(ctx.parsed.y)}`
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: (value) => formatNum3(value)
+                    }
+                }
+            }
         };
 
         if (document.getElementById('chartMonthly')) {
@@ -547,87 +561,106 @@
                 data: {
                     labels: shortMonths,
                     datasets: [
-                        { label: 'Budget', data: monthlyBudget, backgroundColor: '#94a3b8', borderRadius: 2 },
-                        { label: 'Actual', data: monthlyActual, backgroundColor: '#2563eb', borderRadius: 2 },
-                        { label: 'Forecast', data: monthlyForecast, backgroundColor: '#f59e0b', borderRadius: 2 }
+                        { label: 'Actual', data: monthlyActual, backgroundColor: '#1e3a8a', borderRadius: 3 },
+                        { label: 'Budget', data: monthlyBudget, backgroundColor: '#38bdf8', borderRadius: 3 }
                     ]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'bottom', labels: { boxWidth: 22, font: { size: 11 } } },
-                        tooltip: {
-                            callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatAxisRp(ctx.parsed.y ?? 0)}` }
-                        }
-                    },
-                    scales: {
-                        y: { beginAtZero: true, ticks: { callback: (val) => formatAxisRp(val), font: { size: 10 } } },
-                        x: { ticks: { font: { size: 11 } } }
-                    }
-                }
+                options: baseChartOptions
             });
         }
 
         if (document.getElementById('chartYtd')) {
             new Chart(document.getElementById('chartYtd'), {
-                type: 'bar',
+                type: 'line',
                 data: {
                     labels: shortMonths,
                     datasets: [
-                        { type: 'bar', label: 'Actual', data: ytdCumActual, backgroundColor: '#2563eb', borderRadius: 3, order: 3 },
-                        { type: 'line', label: 'Budget', data: ytdCumBudget, borderColor: '#94a3b8', backgroundColor: '#94a3b8', borderWidth: 2, pointRadius: 3, tension: 0.1, order: 1 },
-                        { type: 'line', label: 'Forecast', data: ytdCumForecast, borderColor: '#64748b', backgroundColor: '#64748b', borderWidth: 2, borderDash: [5, 5], pointRadius: 3, tension: 0.1, order: 2 }
+                        { label: 'YTD Actual', data: ytdCumActual, borderColor: '#1e3a8a', backgroundColor: 'rgba(30,58,138,0.1)', tension: 0.25, fill: false },
+                        { label: 'YTD Budget', data: ytdCumBudget, borderColor: '#0284c7', borderDash: [5, 5], tension: 0.25, fill: false }
                     ]
+                },
+                options: baseChartOptions
+            });
+        }
+
+        if (document.getElementById('chartAccount') && byAccount.length) {
+            const palette = ['#3b82f6', '#f97316', '#9ca3af', '#eab308', '#22c55e', '#7e22ce', '#06b6d4', '#ec4899'];
+            new Chart(document.getElementById('chartAccount'), {
+                type: 'doughnut',
+                data: {
+                    labels: byAccount.map(i => i.label),
+                    datasets: [{
+                        data: byAccount.map(i => i.amount),
+                        backgroundColor: byAccount.map((_, idx) => palette[idx % palette.length]),
+                        borderWidth: 1
+                    }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { position: 'bottom', labels: { boxWidth: 22, font: { size: 11 } } },
+                        legend: { display: false },
                         tooltip: {
-                            callbacks: { label: (ctx) => ctx.parsed.y !== null ? `${ctx.dataset.label}: ${formatAxisRp(ctx.parsed.y)}` : '' }
+                            callbacks: {
+                                label: (ctx) => `${ctx.label}: Rp ${formatNum3(ctx.parsed)}`
+                            }
                         }
-                    },
-                    scales: {
-                        y: { beginAtZero: true, ticks: { callback: (val) => formatAxisRp(val), font: { size: 10 } } },
-                        x: { ticks: { font: { size: 11 } } }
                     }
                 }
             });
         }
 
-        if (document.getElementById('chartAccount')) {
-            const palette = ['#3b82f6', '#f97316', '#9ca3af', '#eab308', '#22c55e', '#7e22ce', '#06b6d4', '#ec4899'];
-            new Chart(document.getElementById('chartAccount'), {
-                type: 'pie',
-                data: {
-                    labels: byAccount.map(i => i.label),
-                    datasets: [{ data: byAccount.map(i => i.amount), backgroundColor: byAccount.map((_, idx) => palette[idx % palette.length]), borderWidth: 1 }]
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-            });
-        }
-
-        if (document.getElementById('chartClass')) {
+        if (document.getElementById('chartClass') && byClass.length) {
             new Chart(document.getElementById('chartClass'), {
                 type: 'doughnut',
                 data: {
                     labels: byClass.map(i => i.label),
-                    datasets: [{ data: byClass.map(i => i.amount), backgroundColor: byClass.map(i => i.label.toLowerCase() === 'liquid' ? '#60a5fa' : '#1e40af'), borderWidth: 1 }]
+                    datasets: [{
+                        data: byClass.map(i => i.amount),
+                        backgroundColor: byClass.map(i => i.label.toLowerCase() === 'liquid' ? '#38bdf8' : '#1e40af'),
+                        borderWidth: 1
+                    }]
                 },
-                options: { cutout: '65%', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.label}: Rp ${formatNum3(ctx.parsed)}`
+                            }
+                        }
+                    }
+                }
             });
         }
 
-        if (document.getElementById('chartType')) {
+        if (document.getElementById('chartType') && byType.length) {
             new Chart(document.getElementById('chartType'), {
                 type: 'doughnut',
                 data: {
                     labels: byType.map(i => i.label),
-                    datasets: [{ data: byType.map(i => i.amount), backgroundColor: byType.map(i => i.label.toLowerCase() === 'variable' ? '#6ee7b7' : '#065f46'), borderWidth: 1 }]
+                    datasets: [{
+                        data: byType.map(i => i.amount),
+                        backgroundColor: byType.map(i => i.label.toLowerCase() === 'variable' ? '#6ee7b7' : '#065f46'),
+                        borderWidth: 1
+                    }]
                 },
-                options: { cutout: '65%', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.label}: Rp ${formatNum3(ctx.parsed)}`
+                            }
+                        }
+                    }
+                }
             });
         }
     </script>
