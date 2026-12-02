@@ -12,7 +12,7 @@ use ZipArchive;
 
 class ExpenseController extends Controller
 {
-    private const EXCEL_PATH = 'D:\\Data\\Expense.slsx';
+    private const EXCEL_PATH = 'D:\\Data\\Expense.xlsx';
 
     private array $shortMonths = [
         1 => 'Jan',
@@ -59,7 +59,7 @@ class ExpenseController extends Controller
     {
         $candidates = [
             self::EXCEL_PATH,
-            str_replace('.slsx', '.xlsx', self::EXCEL_PATH),
+            str_replace('.xlsx', '.xls', self::EXCEL_PATH),
         ];
 
         foreach ($candidates as $path) {
@@ -327,7 +327,7 @@ class ExpenseController extends Controller
         $excelFile = $this->resolveExcelFile();
         $rows = $excelFile ? $this->loadExcelRows($excelFile) : [];
 
-        $factories = ['All Factories', 'FACTORY-1A', 'FACTORY-1B', 'FACTORY-1C', 'FACTORY-2'];
+        $factories = ['All Factories'];
         $classes = ['All Class', 'Solid', 'Liquid'];
         $types = ['All Types', 'Fixed', 'Variable'];
 
@@ -347,6 +347,9 @@ class ExpenseController extends Controller
         $foundFactories = [];
         $foundClasses = [];
         $foundTypes = [];
+        $foundYears = [];
+
+        $ytdCutoff = $month > 0 ? $month : 12;
 
         foreach ($rows as $row) {
             $facVal = trim((string) ($this->pickValue($row, ['Factory', 'Plant', 'Pabrik']) ?? ''));
@@ -367,7 +370,8 @@ class ExpenseController extends Controller
                 $foundClasses[] = $normClass;
             }
 
-            $rawType = strtolower(trim((string) ($this->pickValue($row, ['Expense Type', 'Cost Type', 'Type', 'Tipe']) ?? '')));
+            // Tambahkan 'CostType' (tanpa spasi) sesuai header Expense.xlsx
+            $rawType = strtolower(trim((string) ($this->pickValue($row, ['CostType', 'Expense Type', 'Cost Type', 'Type', 'Tipe']) ?? '')));
             $normType = 'Fixed';
             if (str_contains($rawType, 'var')) {
                 $normType = 'Variable';
@@ -385,12 +389,16 @@ class ExpenseController extends Controller
             $yearVal = $this->pickValue($row, ['Year', 'Tahun']);
             [$rYear, $rMonth] = $this->extractYearMonth($dateVal, $monthVal, $yearVal);
 
+            if ($rYear > 0) {
+                $foundYears[] = $rYear;
+            }
+
             if ($rYear > 0 && $rYear !== $year) {
                 continue;
             }
 
             $salesVal = $this->parseNumber($this->pickValue($row, ['Sales', 'Total Sales', 'Sales Amount', 'Revenue']));
-            if ($salesVal > 0 && ($month === 0 || ($rMonth > 0 && $rMonth <= $month))) {
+            if ($salesVal != 0.0 && ($rMonth === 0 || ($rMonth > 0 && $rMonth <= $ytdCutoff))) {
                 $totalSalesFromExcel += $salesVal;
             }
 
@@ -406,12 +414,13 @@ class ExpenseController extends Controller
                 continue;
             }
 
-            $actVal = $this->parseNumber($this->pickValue($row, ['Actual', 'YTD Actual', 'MTD Actual', 'Actual Expense', 'Actual Qty', 'Amount', 'Expense', 'Total']));
+            // Prioritaskan 'Expense' sesuai kolom H di Expense.xlsx
+            $actVal = $this->parseNumber($this->pickValue($row, ['Expense', 'Actual', 'YTD Actual', 'MTD Actual', 'Actual Expense', 'Actual Qty', 'Amount', 'Total']));
             $budVal = $this->parseNumber($this->pickValue($row, ['Budget', 'Full Year Budget', 'YTD Budget', 'MTD Budget', 'Budget Amount', 'Plan']));
             $fcVal = $this->parseNumber($this->pickValue($row, ['Forecast', 'Forecast Amount', 'Est', 'Estimate']));
 
-            if ($budVal > 0) $hasBudgetData = true;
-            if ($fcVal > 0) $hasForecastData = true;
+            if ($budVal != 0.0) $hasBudgetData = true;
+            if ($fcVal != 0.0) $hasForecastData = true;
 
             if ($rMonth >= 1 && $rMonth <= 12) {
                 $monthlyActual[$rMonth] += $actVal;
@@ -419,12 +428,15 @@ class ExpenseController extends Controller
                 $monthlyForecast[$rMonth] += $fcVal;
             }
 
-            $accName = trim((string) ($this->pickValue($row, ['Account', 'Account Name', 'Expense Account', 'Category', 'Akun']) ?? '')) ?: 'Others';
-            $accountYtdActual[$accName] = ($accountYtdActual[$accName] ?? 0.0) + $actVal;
-            $accountYtdBudget[$accName] = ($accountYtdBudget[$accName] ?? 0.0) + $budVal;
+            // Sinkronkan breakdown dengan cutoff YTD (bulan 1 s.d. bulan yang dipilih)
+            if ($rMonth === 0 || ($rMonth >= 1 && $rMonth <= $ytdCutoff)) {
+                $accName = trim((string) ($this->pickValue($row, ['CostName', 'Cost Name', 'Account', 'Account Name', 'Expense Account', 'Category', 'Akun']) ?? '')) ?: 'Others';
+                $accountYtdActual[$accName] = ($accountYtdActual[$accName] ?? 0.0) + $actVal;
+                $accountYtdBudget[$accName] = ($accountYtdBudget[$accName] ?? 0.0) + $budVal;
 
-            $classBudgetMap[$normClass] = ($classBudgetMap[$normClass] ?? 0.0) + ($budVal > 0 ? $budVal : $actVal);
-            $typeExpenseMap[$normType] = ($typeExpenseMap[$normType] ?? 0.0) + $actVal;
+                $classBudgetMap[$normClass] = ($classBudgetMap[$normClass] ?? 0.0) + ($budVal != 0.0 ? $budVal : $actVal);
+                $typeExpenseMap[$normType] = ($typeExpenseMap[$normType] ?? 0.0) + $actVal;
+            }
         }
 
         if (!empty($foundFactories)) {
@@ -436,6 +448,11 @@ class ExpenseController extends Controller
         if (!empty($foundTypes)) {
             $types = array_values(array_unique(array_merge(['All Types'], $foundTypes)));
         }
+
+        $years = !empty($foundYears)
+            ? array_values(array_unique($foundYears))
+            : [2024, 2025, 2026, 2027];
+        sort($years);
 
         if (!$hasBudgetData) {
             for ($m = 1; $m <= 12; $m++) {
@@ -450,7 +467,7 @@ class ExpenseController extends Controller
         if (!$hasForecastData) {
             for ($m = 1; $m <= 12; $m++) {
                 if ($m >= $mtdMonth) {
-                    $base = $monthlyActual[$m] > 0 ? $monthlyActual[$m] : ($monthlyBudget[$m] * 0.92);
+                    $base = $monthlyActual[$m] != 0.0 ? $monthlyActual[$m] : ($monthlyBudget[$m] * 0.92);
                     $monthlyForecast[$m] = round($base, 2);
                 } else {
                     $monthlyForecast[$m] = 0.0;
@@ -458,7 +475,6 @@ class ExpenseController extends Controller
             }
         }
 
-        $ytdCutoff = $month > 0 ? $month : 12;
         $ytdActual = 0.0;
         $ytdBudget = 0.0;
         for ($m = 1; $m <= $ytdCutoff; $m++) {
@@ -469,11 +485,11 @@ class ExpenseController extends Controller
         $mtdActual = $monthlyActual[$mtdMonth] ?? 0.0;
         $mtdBudget = $monthlyBudget[$mtdMonth] ?? 0.0;
 
-        $ytdDiffPct = $ytdBudget > 0 ? round((($ytdActual - $ytdBudget) / $ytdBudget) * 100, 1) : 0.0;
-        $ytdRatioPct = $ytdBudget > 0 ? round(($ytdActual / $ytdBudget) * 100, 1) : 0.0;
+        $ytdDiffPct = $ytdBudget != 0.0 ? round((($ytdActual - $ytdBudget) / $ytdBudget) * 100, 1) : 0.0;
+        $ytdRatioPct = $ytdBudget != 0.0 ? round(($ytdActual / $ytdBudget) * 100, 1) : 0.0;
 
-        $mtdDiffPct = $mtdBudget > 0 ? round((($mtdActual - $mtdBudget) / $mtdBudget) * 100, 1) : 0.0;
-        $mtdRatioPct = $mtdBudget > 0 ? round(($mtdActual / $mtdBudget) * 100, 1) : 0.0;
+        $mtdDiffPct = $mtdBudget != 0.0 ? round((($mtdActual - $mtdBudget) / $mtdBudget) * 100, 1) : 0.0;
+        $mtdRatioPct = $mtdBudget != 0.0 ? round(($mtdActual / $mtdBudget) * 100, 1) : 0.0;
 
         $hasSalesData = $totalSalesFromExcel > 0;
         $expenseSalesPct = $hasSalesData ? round(($ytdActual / $totalSalesFromExcel) * 100, 1) : 0.0;
@@ -491,7 +507,7 @@ class ExpenseController extends Controller
             $runAct += $monthlyActual[$m];
             $runBud += $monthlyBudget[$m];
             if ($m >= $mtdMonth) {
-                $runFc = ($runFc > 0 ? $runFc : $runAct) + $monthlyForecast[$m];
+                $runFc = ($runFc != 0.0 ? $runFc : $runAct) + $monthlyForecast[$m];
                 $ytdCumForecast[] = round($runFc, 2);
             } else {
                 $ytdCumForecast[] = null;
@@ -508,8 +524,8 @@ class ExpenseController extends Controller
                 'account' => $accName,
                 'actual' => $actVal,
                 'budget' => $accountYtdBudget[$accName] ?? 0.0,
-                'pct_total' => $ytdActual > 0 ? round(($actVal / $ytdActual) * 100, 1) : 0.0,
-                'bar_width' => $maxAccActual > 0 ? min(100, round(($actVal / $maxAccActual) * 100, 1)) : 0.0,
+                'pct_total' => $ytdActual != 0.0 ? round(($actVal / $ytdActual) * 100, 1) : 0.0,
+                'bar_width' => $maxAccActual > 0 ? min(100, max(0, round(($actVal / $maxAccActual) * 100, 1))) : 0.0,
             ];
         }
 
@@ -517,7 +533,7 @@ class ExpenseController extends Controller
         foreach ($accountYtdActual as $accName => $actVal) {
             $budVal = $accountYtdBudget[$accName] ?? 0.0;
             $variance = $actVal - $budVal;
-            $utilPct = $budVal > 0 ? round(($actVal / $budVal) * 100, 1) : ($actVal > 0 ? 999.9 : 0.0);
+            $utilPct = $budVal != 0.0 ? round(($actVal / $budVal) * 100, 1) : ($actVal > 0 ? 999.9 : 0.0);
             $unfavorableList[] = [
                 'account' => $accName,
                 'actual' => $actVal,
@@ -548,10 +564,10 @@ class ExpenseController extends Controller
             'factory' => $factory,
             'classFilter' => $classFilter,
             'typeFilter' => $typeFilter,
-            'years' => [2024, 2025, 2026, 2027],
+            'years' => $years,
             'months' => $this->fullMonths,
             'shortMonths' => array_values($this->shortMonths),
-            'mtdMonthLabel' => strtoupper($this->shortMonths[$mtdMonth] ?? 'OKT'),
+            'mtdMonthLabel' => strtoupper($this->shortMonths[$mtdMonth] ?? 'DES'),
             'factories' => $factories,
             'classes' => $classes,
             'types' => $types,
