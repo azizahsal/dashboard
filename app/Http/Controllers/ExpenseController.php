@@ -413,7 +413,7 @@ class ExpenseController extends Controller
             if ($typeFilter !== '' && $typeFilter !== 'All Types' && strcasecmp($normType, $typeFilter) !== 0) {
                 continue;
             }
-
+ 
             // Prioritaskan 'Expense' sesuai kolom H di Expense.xlsx
             $actVal = $this->parseNumber($this->pickValue($row, ['Expense', 'Actual', 'YTD Actual', 'MTD Actual', 'Actual Expense', 'Actual Qty', 'Amount', 'Total']));
             $budVal = $this->parseNumber($this->pickValue($row, ['Budget', 'Full Year Budget', 'YTD Budget', 'MTD Budget', 'Budget Amount', 'Plan']));
